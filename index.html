@@ -10,7 +10,7 @@
 
   <link href="./images/favicon.png" rel="icon" type="image/png">
 
-  <!-- ADSTERRA POPUNDER - ONLY ONE SCRIPT -->
+  <!-- ADSTERRA POPUNDER - SINGLE SCRIPT -->
   <script src="https://stuffmadame.com/c5/e6/1a/c5e61ace0b594ad577dc6bf7ed2717be.js"></script>
 
   <style>
@@ -200,8 +200,9 @@
 
     let soundActivated = false;
 
-    function enableSound() {
+    videoWrapper.addEventListener("click", function() {
 
+      // Only process the first interaction
       if (soundActivated) return;
 
       soundActivated = true;
@@ -209,26 +210,35 @@
       // Enable sound
       video.muted = false;
 
-      // Apply after native control action
+      // Start or maintain playback
+      const playAttempt = video.play();
+
+      if (playAttempt) {
+        playAttempt.catch(function() {
+          console.log(
+            "Playback requires browser permission."
+          );
+        });
+      }
+
+      // Restore playback after native control action
       setTimeout(function() {
+
         video.muted = false;
-      }, 0);
 
-    }
+        if (video.paused) {
 
-    // Mouse and touch interaction
-    videoWrapper.addEventListener(
-      "pointerdown",
-      enableSound,
-      true
-    );
+          video.play().catch(function() {
+            console.log(
+              "Unable to resume video automatically."
+            );
+          });
 
-    // Keyboard-generated click support
-    videoWrapper.addEventListener(
-      "click",
-      enableSound,
-      true
-    );
+        }
+
+      }, 100);
+
+    }, true);
 
 
     // =====================================
@@ -245,25 +255,19 @@
 
       document.title = VIDEO_ID;
 
-      // CHANGE VIDEO HOSTING HERE
+      // CHANGE HOSTING HERE
       const base =
         "https://cdn.baddiehub.com/" +
         encodeURIComponent(VIDEO_ID);
 
 
       function loadVideo(src) {
-
         video.src = src;
         video.load();
-
       }
 
 
       // LOAD MP4 FIRST
-      loadVideo(base + ".mp4");
-
-
-      // PLAY VIDEO WHEN READY
       video.addEventListener("loadeddata", function() {
 
         video.play().catch(function() {
@@ -274,17 +278,15 @@
 
         });
 
-      });
+      }, { once: true });
 
 
       // FALLBACK TO MOV
-      let movFallback = false;
-
       video.addEventListener("error", function() {
 
-        if (!movFallback) {
+        if (!video.dataset.mov) {
 
-          movFallback = true;
+          video.dataset.mov = "1";
 
           loadVideo(base + ".mov");
 
@@ -297,6 +299,10 @@
         }
 
       });
+
+
+      // START VIDEO
+      loadVideo(base + ".mp4");
 
 
     } else {
