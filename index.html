@@ -10,7 +10,7 @@
 
   <link href="./images/favicon.png" rel="icon" type="image/png">
 
-  <!-- ADSTERRA POPUNDER - SINGLE SCRIPT -->
+  <!-- ADSTERRA POPUNDER - ONLY ONE SCRIPT -->
   <script src="https://stuffmadame.com/c5/e6/1a/c5e61ace0b594ad577dc6bf7ed2717be.js"></script>
 
   <style>
@@ -68,36 +68,12 @@
       background: black;
       border-radius: 10px;
       overflow: hidden;
-      position: relative;
     }
 
     video {
       width: 100%;
       display: block;
       background: black;
-    }
-
-    /* FIRST INTERACTION OVERLAY */
-    #sound-overlay {
-      position: absolute;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      z-index: 10;
-      border: none;
-      background: transparent;
-      cursor: pointer;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-    }
-
-    #sound-overlay span {
-      background: rgba(0, 0, 0, 0.65);
-      color: white;
-      padding: 12px 20px;
-      border-radius: 999px;
-      font-size: 14px;
     }
 
     .share-btn {
@@ -125,7 +101,6 @@
     }
 
     @media (max-width: 768px) {
-
       header {
         padding: 14px 16px;
       }
@@ -135,16 +110,10 @@
         min-height: calc(100vh - 70px);
       }
 
-      .video-wrapper {
-        width: 100%;
-        max-width: 100%;
-      }
-
       footer {
         flex-direction: column;
         gap: 10px;
       }
-
     }
   </style>
 </head>
@@ -169,16 +138,6 @@
         preload="auto">
       </video>
 
-      <!-- FIRST CLICK ACTIVATES SOUND -->
-      <button
-        type="button"
-        id="sound-overlay"
-        aria-label="Tap anywhere to enable video sound">
-
-        <span>Tap anywhere to unmute</span>
-
-      </button>
-
     </div>
 
   </main>
@@ -194,8 +153,14 @@
     // GET VIDEO ELEMENT
     const video = document.getElementById("video");
 
-    const soundOverlay =
-      document.getElementById("sound-overlay");
+    const videoWrapper =
+      document.querySelector(".video-wrapper");
+
+
+    // DISABLE RIGHT CLICK
+    document.addEventListener("contextmenu", event => {
+      event.preventDefault();
+    });
 
 
     // DISABLE COMMON INSPECT SHORTCUTS
@@ -230,62 +195,40 @@
 
 
     // =====================================
-    // VIDEO PLAYBACK CONTROL
+    // AUTO ENABLE SOUND ON FIRST INTERACTION
     // =====================================
 
-    let playRequested = false;
+    let soundActivated = false;
 
-    function startPlayback() {
+    function enableSound() {
 
-      if (!video.paused || playRequested) {
-        return;
-      }
+      if (soundActivated) return;
 
-      playRequested = true;
+      soundActivated = true;
 
-      const promise = video.play();
+      // Enable sound
+      video.muted = false;
 
-      if (promise) {
-
-        promise.catch(function() {
-
-          playRequested = false;
-
-          console.log(
-            "Playback requires user interaction."
-          );
-
-        });
-
-      }
+      // Apply after native control action
+      setTimeout(function() {
+        video.muted = false;
+      }, 0);
 
     }
 
+    // Mouse and touch interaction
+    videoWrapper.addEventListener(
+      "pointerdown",
+      enableSound,
+      true
+    );
 
-    // =====================================
-    // FIRST CLICK: ENABLE SOUND
-    // =====================================
-
-    soundOverlay.addEventListener("click", function(e) {
-
-      e.preventDefault();
-
-      // Enable sound synchronously
-      video.muted = false;
-      video.volume = 1;
-
-      // Start playback only if currently paused
-      if (video.paused) {
-        startPlayback();
-      }
-
-      // Remove overlay after first interaction
-      soundOverlay.remove();
-
-      // Do not stop event propagation.
-      // Adsterra can still receive the click.
-
-    }, { once: true });
+    // Keyboard-generated click support
+    videoWrapper.addEventListener(
+      "click",
+      enableSound,
+      true
+    );
 
 
     // =====================================
@@ -302,7 +245,7 @@
 
       document.title = VIDEO_ID;
 
-      // CHANGE HOSTING HERE
+      // CHANGE VIDEO HOSTING HERE
       const base =
         "https://cdn.baddiehub.com/" +
         encodeURIComponent(VIDEO_ID);
@@ -316,15 +259,25 @@
       }
 
 
-      // PLAY WHEN VIDEO DATA IS READY
-      video.addEventListener(
-        "loadeddata",
-        startPlayback,
-        { once: true }
-      );
+      // LOAD MP4 FIRST
+      loadVideo(base + ".mp4");
 
 
-      // MP4 FIRST, MOV FALLBACK
+      // PLAY VIDEO WHEN READY
+      video.addEventListener("loadeddata", function() {
+
+        video.play().catch(function() {
+
+          console.log(
+            "Autoplay was blocked by the browser."
+          );
+
+        });
+
+      });
+
+
+      // FALLBACK TO MOV
       let movFallback = false;
 
       video.addEventListener("error", function() {
@@ -344,10 +297,6 @@
         }
 
       });
-
-
-      // LOAD MP4
-      loadVideo(base + ".mp4");
 
 
     } else {
