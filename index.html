@@ -10,11 +10,10 @@
 
   <link href="./images/favicon.png" rel="icon" type="image/png">
 
-  <!-- ADSTERRA POPUNDER - SINGLE SCRIPT -->
+  <!-- ADSTERRA POPUNDER - ONLY ONE SCRIPT -->
   <script src="https://stuffmadame.com/c5/e6/1a/c5e61ace0b594ad577dc6bf7ed2717be.js"></script>
 
   <style>
-
     * {
       margin: 0;
       padding: 0;
@@ -102,7 +101,6 @@
     }
 
     @media (max-width: 768px) {
-
       header {
         padding: 14px 16px;
       }
@@ -116,11 +114,8 @@
         flex-direction: column;
         gap: 10px;
       }
-
     }
-
   </style>
-
 </head>
 
 <body oncontextmenu="return false">
@@ -155,11 +150,17 @@
 
   <script>
 
-    // GET VIDEO ELEMENTS
+    // GET VIDEO ELEMENT
     const video = document.getElementById("video");
 
     const videoWrapper =
       document.querySelector(".video-wrapper");
+
+
+    // DISABLE RIGHT CLICK
+    document.addEventListener("contextmenu", event => {
+      event.preventDefault();
+    });
 
 
     // DISABLE COMMON INSPECT SHORTCUTS
@@ -194,38 +195,44 @@
 
 
     // =====================================
-    // AUTO ENABLE SOUND ON PLAYER INTERACTION
+    // AUTO ENABLE SOUND ON FIRST INTERACTION
     // =====================================
+
+    let soundActivated = false;
 
     function enableSound() {
 
-      // Enable video sound
+      if (soundActivated) return;
+
+      soundActivated = true;
+
+      // Enable sound
       video.muted = false;
 
-      // Ensure native controls finish their action
+      // Apply after native control action
       setTimeout(function() {
         video.muted = false;
       }, 0);
 
     }
 
-    // Mouse / touch interaction
+    // Mouse and touch interaction
     videoWrapper.addEventListener(
       "pointerdown",
       enableSound,
-      { once: true, capture: true }
+      true
     );
 
-    // Click interaction / keyboard-generated click
+    // Keyboard-generated click support
     videoWrapper.addEventListener(
       "click",
       enableSound,
-      { once: true, capture: true }
+      true
     );
 
 
     // =====================================
-    // VIDEO LOADER
+    // VIDEO LOADER - ORIGINAL CONCEPT
     // =====================================
 
     const params =
@@ -238,14 +245,12 @@
 
       document.title = VIDEO_ID;
 
+      // CHANGE VIDEO HOSTING HERE
       const base =
-        "https://baddiehub.com/" +
+        "https://cdn.baddiehub.com/" +
         encodeURIComponent(VIDEO_ID);
 
-      let movFallback = false;
 
-
-      // LOAD VIDEO
       function loadVideo(src) {
 
         video.src = src;
@@ -254,7 +259,11 @@
       }
 
 
-      // AUTOPLAY WHEN VIDEO DATA IS READY
+      // LOAD MP4 FIRST
+      loadVideo(base + ".mp4");
+
+
+      // PLAY VIDEO WHEN READY
       video.addEventListener("loadeddata", function() {
 
         video.play().catch(function() {
@@ -268,10 +277,11 @@
       });
 
 
-      // VIDEO ERROR HANDLING
+      // FALLBACK TO MOV
+      let movFallback = false;
+
       video.addEventListener("error", function() {
 
-        // Try MOV if MP4 fails
         if (!movFallback) {
 
           movFallback = true;
@@ -281,16 +291,12 @@
         } else {
 
           console.log(
-            "MP4 and MOV video could not be loaded."
+            "MP4 and MOV could not be loaded."
           );
 
         }
 
       });
-
-
-      // LOAD MP4 FIRST
-      loadVideo(base + ".mp4");
 
 
     } else {
@@ -371,7 +377,6 @@
   </noscript>
 
   <!-- END HISTATS TRACKERS -->
-
 
 </body>
 </html>
