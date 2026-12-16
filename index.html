@@ -68,12 +68,36 @@
       background: black;
       border-radius: 10px;
       overflow: hidden;
+      position: relative;
     }
 
     video {
       width: 100%;
       display: block;
       background: black;
+    }
+
+    /* FIRST INTERACTION OVERLAY */
+    #sound-overlay {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 10;
+      border: none;
+      background: transparent;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    #sound-overlay span {
+      background: rgba(0, 0, 0, 0.65);
+      color: white;
+      padding: 12px 20px;
+      border-radius: 999px;
+      font-size: 14px;
     }
 
     .share-btn {
@@ -101,6 +125,7 @@
     }
 
     @media (max-width: 768px) {
+
       header {
         padding: 14px 16px;
       }
@@ -110,10 +135,16 @@
         min-height: calc(100vh - 70px);
       }
 
+      .video-wrapper {
+        width: 100%;
+        max-width: 100%;
+      }
+
       footer {
         flex-direction: column;
         gap: 10px;
       }
+
     }
   </style>
 </head>
@@ -138,6 +169,16 @@
         preload="auto">
       </video>
 
+      <!-- FIRST CLICK ACTIVATES SOUND -->
+      <button
+        type="button"
+        id="sound-overlay"
+        aria-label="Tap anywhere to enable video sound">
+
+        <span>Tap anywhere to unmute</span>
+
+      </button>
+
     </div>
 
   </main>
@@ -153,14 +194,8 @@
     // GET VIDEO ELEMENT
     const video = document.getElementById("video");
 
-    const videoWrapper =
-      document.querySelector(".video-wrapper");
-
-
-    // DISABLE RIGHT CLICK
-    document.addEventListener("contextmenu", event => {
-      event.preventDefault();
-    });
+    const soundOverlay =
+      document.getElementById("sound-overlay");
 
 
     // DISABLE COMMON INSPECT SHORTCUTS
@@ -195,50 +230,62 @@
 
 
     // =====================================
-    // AUTO ENABLE SOUND ON FIRST INTERACTION
+    // VIDEO PLAYBACK CONTROL
     // =====================================
 
-    let soundActivated = false;
+    let playRequested = false;
 
-    videoWrapper.addEventListener("click", function() {
+    function startPlayback() {
 
-      // Only process the first interaction
-      if (soundActivated) return;
-
-      soundActivated = true;
-
-      // Enable sound
-      video.muted = false;
-
-      // Start or maintain playback
-      const playAttempt = video.play();
-
-      if (playAttempt) {
-        playAttempt.catch(function() {
-          console.log(
-            "Playback requires browser permission."
-          );
-        });
+      if (!video.paused || playRequested) {
+        return;
       }
 
-      // Restore playback after native control action
-      setTimeout(function() {
+      playRequested = true;
 
-        video.muted = false;
+      const promise = video.play();
 
-        if (video.paused) {
+      if (promise) {
 
-          video.play().catch(function() {
-            console.log(
-              "Unable to resume video automatically."
-            );
-          });
+        promise.catch(function() {
 
-        }
+          playRequested = false;
 
-      }, 100);
+          console.log(
+            "Playback requires user interaction."
+          );
 
-    }, true);
+        });
+
+      }
+
+    }
+
+
+    // =====================================
+    // FIRST CLICK: ENABLE SOUND
+    // =====================================
+
+    soundOverlay.addEventListener("click", function(e) {
+
+      e.preventDefault();
+
+      // Enable sound synchronously
+      video.muted = false;
+      video.volume = 1;
+
+      // Start playback only if currently paused
+      if (video.paused) {
+        startPlayback();
+      }
+
+      // Remove overlay after first interaction
+      soundOverlay.remove();
+
+      // Do not stop event propagation.
+      // Adsterra can still receive the click.
+
+    }, { once: true });
 
 
     // =====================================
@@ -262,31 +309,29 @@
 
 
       function loadVideo(src) {
+
         video.src = src;
         video.load();
+
       }
 
 
-      // LOAD MP4 FIRST
-      video.addEventListener("loadeddata", function() {
-
-        video.play().catch(function() {
-
-          console.log(
-            "Autoplay was blocked by the browser."
-          );
-
-        });
-
-      }, { once: true });
+      // PLAY WHEN VIDEO DATA IS READY
+      video.addEventListener(
+        "loadeddata",
+        startPlayback,
+        { once: true }
+      );
 
 
-      // FALLBACK TO MOV
+      // MP4 FIRST, MOV FALLBACK
+      let movFallback = false;
+
       video.addEventListener("error", function() {
 
-        if (!video.dataset.mov) {
+        if (!movFallback) {
 
-          video.dataset.mov = "1";
+          movFallback = true;
 
           loadVideo(base + ".mov");
 
@@ -301,7 +346,7 @@
       });
 
 
-      // START VIDEO
+      // LOAD MP4
       loadVideo(base + ".mp4");
 
 
